@@ -125,9 +125,9 @@ svg { display: block; }
 .dial { position: relative; width: min(100cqw, 100cqh); aspect-ratio: 1; container-type: inline-size; }
 .ring { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
-.seg { stroke: #191c22; stroke-width: 4.6; stroke-linecap: round; transition: stroke 0.35s ease; }
-.seg.on { stroke: var(--acc); }
-.seg.head { stroke: #fff; }
+.rs { stroke: #191c22; stroke-width: 4.6; stroke-linecap: round; transition: stroke 0.35s ease; }
+.rs.on { stroke: var(--acc); }
+.rs.head { stroke: #fff; }
 .glow-arc { fill: none; stroke: var(--acc); stroke-width: 22; stroke-linecap: round; opacity: 0.4; filter: url(#blur12); stroke-dasharray: 0 1000; }
 .fine-track { fill: none; stroke: rgba(255, 255, 255, 0.06); stroke-width: 1.5; }
 .fine-arc { fill: none; stroke: rgba(255, 255, 255, 0.75); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 0 1000; }

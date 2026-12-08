@@ -100,7 +100,7 @@
       const ln = document.createElementNS(NS, 'line');
       ln.setAttribute('x1', x0.toFixed(2)); ln.setAttribute('y1', y0.toFixed(2));
       ln.setAttribute('x2', x1.toFixed(2)); ln.setAttribute('y2', y1.toFixed(2));
-      ln.setAttribute('class', 'seg');
+      ln.setAttribute('class', 'rs');
       segs.appendChild(ln);
       segEls.push(ln);
     }
@@ -139,7 +139,7 @@
     if (n !== litCount) {
       litCount = n;
       for (let i = 0; i < SEGMENTS; i++) {
-        const cls = i < n - 1 ? 'seg on' : i === n - 1 ? 'seg on head' : 'seg';
+        const cls = i < n - 1 ? 'rs on' : i === n - 1 ? 'rs on head' : 'rs';
         if (segEls[i].getAttribute('class') !== cls) segEls[i].setAttribute('class', cls);
       }
     }
