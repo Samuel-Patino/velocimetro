@@ -1,4 +1,4 @@
-/* Velocímetro GPS v2 — app.js */
+/* Velocímetro GPS v3 — app.js */
 (() => {
   'use strict';
 
@@ -8,8 +8,6 @@
   const MS_TO = { kmh: 3.6, mph: 2.2369362920544 };            // m/s → unidad
   const DIST = { kmh: { f: 0.001, u: 'km' }, mph: { f: 0.000621371192, u: 'mi' } };
   const GAUGE_MAX = { kmh: 180, mph: 120 };
-  const LIMIT_PRESETS = { kmh: [30, 40, 50, 60, 80, 90, 100, 120], mph: [25, 30, 35, 45, 55, 65, 70, 75] };
-  const ACC_TARGET = { kmh: 100, mph: 60 };
   const DIM_LEVELS = [0, 0.35, 0.6];
   const SEGMENTS = 60;
   const STOP_MS = 0.28;            // < ~1 km/h se muestra 0 (ruido GPS)
@@ -24,14 +22,10 @@
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin espacio */ } };
   const newTrip = () => ({ dist: 0, moving: 0, max: 0, start: Date.now() });
 
-  const S = load('vel.settings', { unit: 'kmh', limit: 80, tolerance: 0, sound: true, calib: 0, dim: 0, started: false });
+  const S = load('vel.settings', { unit: 'kmh', calib: 0, dim: 0 });
   let T = load('vel.trip', newTrip());
-  let A = load('vel.accel', { last: null, best: null, unit: S.unit });
-  if (A.unit !== S.unit) A = { last: null, best: null, unit: S.unit };
-
   const saveSettings = () => save('vel.settings', S);
   const saveTrip = () => save('vel.trip', T);
-  const saveAcc = () => save('vel.accel', A);
 
   // ---------- Estado en vivo ----------
   let target = 0;          // velocidad medida (m/s, calibrada)
@@ -45,7 +39,6 @@
   let yaw = 0;                     // °/s (giro)
   let watchId = null;
   const derivedBuf = [];
-  let acc = { armed: false, t0: null, prevSpd: 0, prevT: 0 };
 
   // ---------- Utilidades ----------
   const toRad = (d) => d * Math.PI / 180;
@@ -118,7 +111,6 @@
       lblEls.push({ v, el: t, on: false });
     }
     litCount = -1; lastDialV = -1;
-    updateLimitUI();
   }
 
   function setDial(v) {
@@ -147,27 +139,6 @@
       const on = vv > 0.5 && l.v <= vv;
       if (on !== l.on) { l.on = on; l.el.setAttribute('class', on ? 'lbl on' : 'lbl'); }
     }
-  }
-
-  function updateLimitUI() {
-    const lim = S.limit, max = GAUGE_MAX[S.unit];
-    const btn = $('limitBtn'), dot = $('limitDot');
-    if (lim > 0) {
-      btn.classList.remove('off');
-      $('limitVal').textContent = lim;
-      const [x, y] = polar(177, A0 + SWEEP * clamp(lim, 0, max) / max);
-      dot.setAttribute('cx', x.toFixed(2)); dot.setAttribute('cy', y.toFixed(2));
-      dot.classList.toggle('hidden', lim > max);
-      $('hudLimit').textContent = lim;
-      $('hudLimit').classList.remove('off');
-    } else {
-      btn.classList.add('off');
-      $('limitVal').innerHTML = 'SIN<br>LÍMITE';
-      dot.classList.add('hidden');
-      $('hudLimit').classList.add('off');
-    }
-    $('limitEdit').textContent = lim > 0 ? lim : '—';
-    document.querySelectorAll('.preset').forEach((b) => b.classList.toggle('on', +b.dataset.v === lim));
   }
 
   // =========================================================
@@ -214,10 +185,10 @@
   // =========================================================
   //  Carretera en perspectiva
   // =========================================================
-  const road = { cv: $('road'), ctx: null, W: 0, H: 0, off: 0, k: 0, rgb: [79, 125, 255], over: 0 };
+  const road = { cv: $('road'), ctx: null, W: 0, H: 0, off: 0, k: 0, rgb: [79, 125, 255] };
   road.ctx = road.cv.getContext('2d');
   const DASH = 3, PERIOD = 10;
-  const COLORS = { normal: [79, 125, 255], near: [255, 176, 32], over: [255, 59, 59], stale: [91, 97, 107] };
+  const COLORS = { normal: [79, 125, 255], stale: [91, 97, 107] };
 
   function sizeRoad() {
     const r = road.cv.getBoundingClientRect();
@@ -241,7 +212,6 @@
     const tc = COLORS[state] || COLORS.normal;
     const kc = 1 - Math.exp(-dt / 0.35);
     road.rgb = road.rgb.map((c, i) => lerp(c, tc[i], kc));
-    road.over = lerp(road.over, state === 'over' ? 1 : 0, kc);
     const [ar, ag, ab] = road.rgb.map(Math.round);
 
     const zN = 6, zF = 160;
@@ -264,7 +234,7 @@
     for (let i = Z.length - 1; i >= 0; i--) ctx.lineTo(SX(5.6, Z[i]), Y(Z[i]));
     ctx.closePath(); ctx.fill();
 
-    // Carril propio (trayectoria resaltada)
+    // Carril propio
     const pg = ctx.createLinearGradient(0, H, 0, Y(42));
     pg.addColorStop(0, `rgba(${ar},${ag},${ab},0.34)`);
     pg.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
@@ -276,20 +246,17 @@
     ctx.closePath(); ctx.fill();
 
     // Líneas
-    const lr = Math.round(lerp(225, 255, road.over)), lg = Math.round(lerp(232, 90, road.over)), lb = Math.round(lerp(245, 90, road.over));
     const quad = (X, w, z1, z2, a) => {
       if (a <= 0.01) return;
-      ctx.fillStyle = `rgba(${lr},${lg},${lb},${a})`;
+      ctx.fillStyle = `rgba(225,232,245,${a})`;
       ctx.beginPath();
       ctx.moveTo(SX(X - w, z1), Y(z1)); ctx.lineTo(SX(X + w, z1), Y(z1));
       ctx.lineTo(SX(X + w, z2), Y(z2)); ctx.lineTo(SX(X - w, z2), Y(z2));
       ctx.closePath(); ctx.fill();
     };
-    // Bordes continuos
     for (const X of [-5.4, 5.4]) {
       for (let i = 0; i < Z.length - 1; i++) quad(X, 0.08, Z[i], Z[i + 1], 0.55 * fade(Z[i]));
     }
-    // Divisorias discontinuas (se mueven con la velocidad real)
     for (const X of [-1.8, 1.8]) {
       for (let z = -road.off; z < zF * 0.6; z += PERIOD) {
         const z1 = Math.max(zN, z), z2 = z + DASH;
@@ -306,10 +273,9 @@
     rg.addColorStop(1, `rgba(${ar},${ag},${ab},0)`);
     ctx.fillStyle = rg;
     ctx.beginPath(); ctx.ellipse(px, py, s * 1.9, s * 0.8, 0, 0, Math.PI * 2); ctx.fill();
-    const tilt = road.k * 900;   // gira levemente en las curvas
     ctx.save();
     ctx.translate(px, py - s * 0.15);
-    ctx.rotate(toRad(clamp(tilt, -14, 14)));
+    ctx.rotate(toRad(clamp(road.k * 900, -14, 14)));
     ctx.scale(1, 0.62);
     const cg = ctx.createLinearGradient(0, -s, 0, s);
     cg.addColorStop(0, '#ffffff'); cg.addColorStop(1, '#c9d3e6');
@@ -330,6 +296,7 @@
     const t = p.timestamp || Date.now();
     lastFixAt = performance.now();
     accuracy = c.accuracy;
+    $('notice').hidden = true;
 
     let dt = 0, d = 0;
     if (last) {
@@ -381,7 +348,6 @@
 
     if (typeof c.altitude === 'number' && isFinite(c.altitude)) altitude = c.altitude;
 
-    accelUpdate(spd, t);
     target = spd;
     last = { lat: c.latitude, lon: c.longitude, t, spd };
     renderStats();
@@ -389,57 +355,29 @@
 
   function onErr(e) {
     if (e.code === 1) {
-      $('startOverlay').classList.remove('hidden');
-      $('startErr').innerHTML = 'Permiso de ubicación denegado. En iPhone: Ajustes → Privacidad y seguridad → Localización → Sitios web de Safari → <b>Al usar la app</b> y activa <b>Ubicación exacta</b>. Luego vuelve a abrir la app.';
       watchId = null;
+      $('noticeText').innerHTML = 'En iPhone: Ajustes → Privacidad y seguridad → Localización → Sitios web de Safari → <b>Al usar la app</b> y activa <b>Ubicación exacta</b>. Luego toca Reintentar.';
+      $('notice').hidden = false;
     }
+    // Código 2/3 (sin señal / tiempo agotado): watchPosition sigue intentando.
   }
 
   function startGPS() {
     if (DEMO) { startDemo(); return; }
-    if (!('geolocation' in navigator)) { $('startErr').textContent = 'Este navegador no tiene GPS disponible.'; return; }
+    if (!('geolocation' in navigator)) {
+      $('noticeText').textContent = 'Este navegador no tiene GPS disponible.';
+      $('notice').hidden = false;
+      return;
+    }
     if (watchId !== null) return;
     watchId = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-  }
-
-  // ---------- 0–100 km/h (0–60 mph) ----------
-  function accelUpdate(spd, t) {
-    const goal = ACC_TARGET[S.unit] / MS_TO[S.unit];
-    const startThr = 0.5;
-    if (spd < startThr) { acc = { armed: true, t0: null, prevSpd: spd, prevT: t }; return; }
-    if (acc.armed && acc.t0 === null && spd > acc.prevSpd) {
-      const f = clamp((startThr - acc.prevSpd) / (spd - acc.prevSpd), 0, 1);
-      acc.t0 = acc.prevT + f * (t - acc.prevT);
-      acc.armed = false;
-    }
-    if (acc.t0 !== null) {
-      if (spd >= goal) {
-        const f = spd > acc.prevSpd ? clamp((goal - acc.prevSpd) / (spd - acc.prevSpd), 0, 1) : 1;
-        const secs = (acc.prevT + f * (t - acc.prevT) - acc.t0) / 1000;
-        if (secs > 1.5 && secs < 60) {
-          const best = !A.best || secs < A.best;
-          A.last = secs;
-          if (best) A.best = secs;
-          A.unit = S.unit;
-          saveAcc();
-          const cell = $('accCell');
-          cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash');
-          toast(`${S.unit === 'mph' ? '0–60 mph' : '0–100 km/h'}: ${secs.toFixed(1)} s${best ? ' · récord' : ''}`);
-        }
-        acc.t0 = null;
-      } else if (spd < acc.prevSpd - 2.5 || (t - acc.t0) > 60000) {
-        acc.t0 = null;
-      }
-    }
-    acc.prevSpd = spd;
-    acc.prevT = t;
   }
 
   // =========================================================
   //  Bucle de animación
   // =========================================================
-  const els = { app: $('app'), hud: $('hud'), edge: $('edge'), gps: $('gps'), gpsText: $('gpsText'), power: $('powerFill') };
-  let prevTs = performance.now(), overState = false, nearState = false, lastBeep = 0, sfShown = -1, stateName = 'normal';
+  const els = { app: $('app'), gps: $('gps'), gpsText: $('gpsText'), power: $('powerFill') };
+  let prevTs = performance.now(), sfShown = -1;
 
   function frame(ts) {
     const dt = Math.min(2, Math.max(0, (ts - prevTs) / 1000));
@@ -465,21 +403,6 @@
     if (els.gpsText.textContent !== gpsTxt) els.gpsText.textContent = gpsTxt;
     els.app.classList.toggle('stale', stale);
 
-    // Alerta de límite (con la velocidad medida, no la animada)
-    const vt = Math.round(target * f);
-    const lim = S.limit, thr = lim + S.tolerance;
-    const over = !stale && lim > 0 && (overState ? vt >= thr : vt > thr);
-    const near = !over && !stale && lim > 0 && vt >= lim;
-    if (over !== overState) {
-      overState = over;
-      els.app.classList.toggle('over', over);
-      els.hud.classList.toggle('over', over);
-      els.edge.classList.toggle('on', over);
-      if (over) { beep(); lastBeep = now; }
-    } else if (over && now - lastBeep > 8000) { beep(); lastBeep = now; }
-    if (near !== nearState) { nearState = near; els.app.classList.toggle('near', near); }
-    stateName = stale ? 'stale' : over ? 'over' : near ? 'near' : 'normal';
-
     // Brillo ambiental según velocidad
     const sf = Math.round(clamp(v / max, 0, 1) * 50) / 50;
     if (sf !== sfShown) { sfShown = sf; els.app.style.setProperty('--sf', sf); }
@@ -492,7 +415,7 @@
     els.power.style.left = `${(pf >= 0 ? 50 : 50 - w).toFixed(2)}%`;
     els.power.classList.toggle('regen', pf < 0);
 
-    drawRoad(dt, stale ? 0 : shown, stateName);
+    drawRoad(dt, stale ? 0 : shown, stale ? 'stale' : 'normal');
     requestAnimationFrame(frame);
   }
 
@@ -501,21 +424,8 @@
     const dist = T.dist * du.f;
     $('stDist').textContent = dist < 100 ? dist.toFixed(2) : dist.toFixed(1);
     $('stTime').textContent = fmtDur(T.moving);
-    $('stAvg').textContent = T.moving > 5 ? Math.round((T.dist / T.moving) * f) : 0;
     $('stMax').textContent = Math.round(T.max * f);
     $('stAlt').textContent = altitude == null ? '—' : Math.round(S.unit === 'mph' ? altitude * 3.28084 : altitude).toLocaleString('es-CO');
-
-    const cell = $('accCell');
-    if (acc.t0 !== null) {
-      cell.classList.add('running');
-      $('stAcc').textContent = ((Date.now() - acc.t0) / 1000).toFixed(1);
-      $('stAccU').textContent = 's';
-    } else {
-      cell.classList.remove('running');
-      $('stAcc').textContent = A.last ? A.last.toFixed(1) : '—';
-      $('stAccU').textContent = A.last ? 's' : '';
-    }
-    $('stAccBest').textContent = A.best && A.best !== A.last ? `★ ${A.best.toFixed(1)}` : (A.best ? '★' : '');
 
     const hd = $('heading'), cp = $('compass');
     if (headingDeg == null) { hd.textContent = '—'; cp.classList.add('none'); }
@@ -533,8 +443,6 @@
     document.querySelectorAll('.u-speed').forEach((e) => { e.textContent = u; });
     $('stDistU').textContent = DIST[S.unit].u;
     $('stAltU').textContent = S.unit === 'mph' ? 'ft' : 'm';
-    $('accLabel').textContent = S.unit === 'mph' ? '0–60' : '0–100';
-    buildPresets();
     buildDial();
     renderStats();
     curStr = '';
@@ -542,35 +450,6 @@
 
   function tickClock() {
     $('clock').textContent = new Date().toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' });
-  }
-
-  // =========================================================
-  //  Sonido
-  // =========================================================
-  let ac = null;
-  function unlockAudio() {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'transient'; } catch (e) { /* no soportado */ }
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) return;
-    if (!ac) ac = new C();
-    if (ac.state === 'suspended') ac.resume();
-    const b = ac.createBuffer(1, 1, 22050), s = ac.createBufferSource();
-    s.buffer = b; s.connect(ac.destination); s.start(0);
-  }
-  function beep() {
-    if (!S.sound || !ac) return;
-    if (ac.state === 'suspended') ac.resume();
-    const t = ac.currentTime + 0.02;
-    [[0, 880], [0.16, 1318.5]].forEach(([o, hz]) => {
-      const osc = ac.createOscillator(), g = ac.createGain();
-      osc.type = 'sine';
-      osc.frequency.value = hz;
-      g.gain.setValueAtTime(0.0001, t + o);
-      g.gain.exponentialRampToValueAtTime(0.55, t + o + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + o + 0.16);
-      osc.connect(g); g.connect(ac.destination);
-      osc.start(t + o); osc.stop(t + o + 0.18);
-    });
   }
 
   // ---------- Pantalla siempre encendida ----------
@@ -599,7 +478,6 @@
     $('dim').style.opacity = DIM_LEVELS[S.dim] || 0;
     $('dimBadge').classList.toggle('on', S.dim > 0);
   }
-  function applySound() { $('btnSound').classList.toggle('muted', !S.sound); }
   function syncSegments() {
     document.querySelectorAll('.seg[data-setting]').forEach((seg) => {
       const val = String(S[seg.dataset.setting]);
@@ -607,20 +485,6 @@
     });
     $('calVal').textContent = (S.calib > 0 ? '+' : '') + S.calib.toFixed(1);
   }
-
-  function buildPresets() {
-    const box = $('limitPresets');
-    box.textContent = '';
-    LIMIT_PRESETS[S.unit].forEach((v) => {
-      const b = document.createElement('button');
-      b.className = 'preset';
-      b.dataset.v = v;
-      b.textContent = v;
-      b.addEventListener('click', () => { setLimit(v); closeSheets(); toast(`Límite ${v} ${S.unit === 'mph' ? 'mph' : 'km/h'}`); });
-      box.appendChild(b);
-    });
-  }
-  function setLimit(v) { S.limit = clamp(v, 0, 250); saveSettings(); updateLimitUI(); }
 
   function openSheet(id) { $(id).classList.add('open'); }
   function closeSheets() { document.querySelectorAll('.sheet.open').forEach((s) => s.classList.remove('open')); }
@@ -636,7 +500,7 @@
   function answer(v) { $('confirmSheet').classList.remove('open'); if (cfResolve) { cfResolve(v); cfResolve = null; } }
 
   async function resetTrip() {
-    if (!(await ask('¿Reiniciar el viaje?', 'Se borran distancia, tiempo, promedio y máxima.', 'Reiniciar'))) return;
+    if (!(await ask('¿Reiniciar el viaje?', 'Se borran distancia, tiempo y velocidad máxima.', 'Reiniciar'))) return;
     T = newTrip();
     saveTrip();
     renderStats();
@@ -644,28 +508,13 @@
   }
 
   function bind() {
-    $('btnStart').addEventListener('click', () => {
-      S.started = true;
-      saveSettings();
-      unlockAudio();
-      keepAwake();
-      $('startErr').textContent = '';
-      $('startOverlay').classList.add('hidden');
-      startGPS();
-    });
+    // Primer toque: mantiene la pantalla encendida (iOS puede exigir un toque)
+    document.addEventListener('pointerdown', keepAwake, { passive: true });
 
-    // Primer toque: habilita audio y pantalla encendida (iOS lo exige)
-    document.addEventListener('pointerdown', () => { unlockAudio(); keepAwake(); }, { passive: true });
+    $('noticeRetry').addEventListener('click', () => { $('notice').hidden = true; watchId = null; startGPS(); });
 
     $('btnReset').addEventListener('click', resetTrip);
     $('btnResetTrip').addEventListener('click', () => { closeSheets(); resetTrip(); });
-    $('btnResetAcc').addEventListener('click', async () => {
-      closeSheets();
-      if (!(await ask('¿Borrar tiempos 0–100?', 'Se borran el último tiempo y el récord.', 'Borrar'))) return;
-      A = { last: null, best: null, unit: S.unit };
-      saveAcc();
-      renderStats();
-    });
     $('cfYes').addEventListener('click', () => answer(true));
     $('cfNo').addEventListener('click', () => answer(false));
 
@@ -677,19 +526,7 @@
       saveSettings(); applyDim(); syncSegments();
       toast(`Brillo ${Math.round((1 - DIM_LEVELS[S.dim]) * 100)} %`);
     });
-    $('btnSound').addEventListener('click', () => {
-      S.sound = !S.sound; saveSettings(); applySound(); syncSegments();
-      toast(S.sound ? 'Alerta sonora activada' : 'Alerta sonora en silencio');
-      if (S.sound) { unlockAudio(); beep(); }
-    });
     $('btnSettings').addEventListener('click', () => { syncSegments(); openSheet('settingsSheet'); });
-    $('limitBtn').addEventListener('click', () => { updateLimitUI(); openSheet('limitSheet'); });
-
-    document.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => {
-      const base = S.limit > 0 ? S.limit : (S.unit === 'mph' ? 50 : 80);
-      setLimit(Math.max(5, Math.round((base + +b.dataset.step) / 5) * 5));
-    }));
-    $('limitOff').addEventListener('click', () => { setLimit(0); closeSheets(); toast('Sin límite'); });
 
     document.querySelectorAll('.sheet').forEach((sh) => {
       sh.addEventListener('click', (e) => {
@@ -703,23 +540,12 @@
       seg.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
-        const key = seg.dataset.setting, type = seg.dataset.type;
+        const key = seg.dataset.setting;
         let val = b.dataset.value;
-        if (type === 'number') val = +val;
-        if (type === 'bool') val = val === 'true';
-        if (key === 'unit' && val !== S.unit) {
-          const k = MS_TO[val] / MS_TO[S.unit];
-          if (S.limit > 0) S.limit = Math.max(5, Math.round((S.limit * k) / 5) * 5);
-          S.tolerance = [0, 3, 5, 10].reduce((p, x) => (Math.abs(x - S.tolerance * k) < Math.abs(p - S.tolerance * k) ? x : p), 0);
-          S.unit = val;
-          A = { last: null, best: null, unit: S.unit };
-          acc = { armed: false, t0: null, prevSpd: 0, prevT: 0 };
-          saveAcc(); saveSettings(); applyUnits();
-        } else {
-          S[key] = val;
-          saveSettings();
-        }
-        if (key === 'sound') { applySound(); if (val) { unlockAudio(); beep(); } }
+        if (seg.dataset.type === 'number') val = +val;
+        S[key] = val;
+        saveSettings();
+        if (key === 'unit') applyUnits();
         if (key === 'dim') applyDim();
         syncSegments();
       });
@@ -768,12 +594,11 @@
   }
 
   // =========================================================
-  //  Inicio
+  //  Inicio: arranca directo
   // =========================================================
   bind();
   applyUnits();
   applyDim();
-  applySound();
   syncSegments();
   tickClock();
   sizeRoad();
@@ -781,12 +606,8 @@
   setInterval(renderStats, 1000);
   setInterval(saveTrip, 5000);
   requestAnimationFrame(frame);
-
-  if (S.started || DEMO) {
-    $('startOverlay').classList.add('hidden');
-    startGPS();
-    keepAwake();
-  }
+  startGPS();
+  keepAwake();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

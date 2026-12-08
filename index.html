@@ -32,6 +32,13 @@
     </div>
   </header>
 
+  <nav class="dock glass">
+    <button class="dk" id="btnReset" aria-label="Reiniciar viaje"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
+    <button class="dk" id="btnHud" aria-label="Modo HUD"><svg viewBox="0 0 24 24"><path d="M4 15l3-9h10l3 9"/><path d="M3 15h18v3H3z"/><path d="M12 9v3"/></svg></button>
+    <button class="dk" id="btnDim" aria-label="Brillo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><b class="dk-badge" id="dimBadge"></b></button>
+    <button class="dk" id="btnSettings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+  </nav>
+
   <main class="content">
     <section class="hero">
       <div class="dial" id="dial">
@@ -44,7 +51,6 @@
           <path id="fineTrack" class="fine-track" d=""/>
           <path id="fineArc" class="fine-arc" pathLength="1000" d=""/>
           <g id="labels"></g>
-          <circle id="limitDot" class="limit-dot" r="4.5" cx="0" cy="0"/>
         </svg>
 
         <div class="power" aria-hidden="true">
@@ -53,8 +59,6 @@
 
         <div class="speed" id="speed"></div>
         <div class="unit" id="unit">km/h</div>
-
-        <button class="sign" id="limitBtn" aria-label="Límite de velocidad"><span id="limitVal">80</span></button>
       </div>
     </section>
 
@@ -70,10 +74,6 @@
         <div class="cell-v"><span id="stTime">0:00</span></div>
       </div>
       <div class="cell">
-        <div class="cell-k"><svg viewBox="0 0 24 24"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l3.5-5"/></svg>Promedio</div>
-        <div class="cell-v"><span id="stAvg">0</span><small class="u-speed">km/h</small></div>
-      </div>
-      <div class="cell">
         <div class="cell-k"><svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Máxima</div>
         <div class="cell-v"><span id="stMax">0</span><small class="u-speed">km/h</small></div>
       </div>
@@ -81,68 +81,27 @@
         <div class="cell-k"><svg viewBox="0 0 24 24"><path d="M3 19l6.5-11 4 6.5 2.5-3.5L21 19z"/></svg>Altitud</div>
         <div class="cell-v"><span id="stAlt">—</span><small id="stAltU">m</small></div>
       </div>
-      <div class="cell" id="accCell">
-        <div class="cell-k"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg><span id="accLabel">0–100</span></div>
-        <div class="cell-v"><span id="stAcc">—</span><small id="stAccU"></small><em id="stAccBest"></em></div>
-      </div>
     </section>
   </main>
-
-  <nav class="dock glass">
-    <button class="dk" id="btnReset" aria-label="Reiniciar viaje"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></svg></button>
-    <button class="dk" id="btnHud" aria-label="Modo HUD"><svg viewBox="0 0 24 24"><path d="M4 15l3-9h10l3 9"/><path d="M3 15h18v3H3z"/><path d="M12 9v3"/></svg></button>
-    <button class="dk" id="btnDim" aria-label="Brillo"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><b class="dk-badge" id="dimBadge"></b></button>
-    <button class="dk" id="btnSound" aria-label="Sonido"><svg viewBox="0 0 24 24" id="icoSound"><path d="M11 5L6 9H3v6h3l5 4z"/><path class="on-only" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="off-only" d="M16 9l5 6M21 9l-5 6"/></svg></button>
-    <button class="dk" id="btnSettings" aria-label="Ajustes"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
-  </nav>
 </div>
 
-<div class="edge" id="edge" aria-hidden="true"></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="dim" id="dim" aria-hidden="true"></div>
+
+<!-- Aviso si no hay permiso de ubicación -->
+<div class="notice glass-strong" id="notice" hidden>
+  <b>Sin acceso a la ubicación</b>
+  <p id="noticeText"></p>
+  <button class="btn-primary" id="noticeRetry">Reintentar</button>
+</div>
 
 <!-- HUD: reflejo en el parabrisas -->
 <div class="hud" id="hud">
   <div class="hud-inner">
     <div class="hud-speed" id="hudSpeed">0</div>
-    <div class="hud-meta"><span id="hudUnit">km/h</span><span class="hud-limit" id="hudLimit">80</span></div>
+    <div class="hud-meta"><span id="hudUnit">km/h</span></div>
   </div>
   <div class="hud-hint">Toca para salir</div>
-</div>
-
-<!-- Inicio -->
-<div class="overlay" id="startOverlay">
-  <div class="start">
-    <div class="start-logo"><img src="icons/icon-192.png" alt=""></div>
-    <h1>Velocímetro</h1>
-    <p class="start-sub">Tu velocidad real, medida por GPS.</p>
-    <ul class="features">
-      <li><span class="fi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></svg></span><div><b>Precisión GPS</b><small>Velocidad Doppler del satélite, en tiempo real</small></div></li>
-      <li><span class="fi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></span><div><b>Alerta de límite</b><small>Aviso visual y sonoro si te pasas</small></div></li>
-      <li><span class="fi"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><path d="M3 3l18 18"/></svg></span><div><b>Sin internet</b><small>Funciona sin datos móviles</small></div></li>
-    </ul>
-    <button class="btn-primary" id="btnStart">Iniciar</button>
-    <p class="start-note">Permite la ubicación con <b>Ubicación exacta</b> activada.</p>
-    <p class="err" id="startErr"></p>
-  </div>
-</div>
-
-<!-- Límite -->
-<div class="sheet" id="limitSheet">
-  <div class="panel glass-strong">
-    <div class="grabber"></div>
-    <h2>Límite de velocidad</h2>
-    <div class="presets" id="limitPresets"></div>
-    <div class="stepper">
-      <button data-step="-5">−5</button>
-      <div class="step-val"><span id="limitEdit">80</span><small class="u-speed">km/h</small></div>
-      <button data-step="5">+5</button>
-    </div>
-    <div class="row two">
-      <button class="btn-ghost" id="limitOff">Sin límite</button>
-      <button class="btn-primary" data-close>Listo</button>
-    </div>
-  </div>
 </div>
 
 <!-- Ajustes -->
@@ -155,14 +114,6 @@
       <div class="row">
         <div class="row-label">Unidades</div>
         <div class="seg" data-setting="unit"><button data-value="kmh">km/h</button><button data-value="mph">mph</button></div>
-      </div>
-      <div class="row">
-        <div class="row-label">Alertar por encima del límite</div>
-        <div class="seg" data-setting="tolerance" data-type="number"><button data-value="0">+0</button><button data-value="3">+3</button><button data-value="5">+5</button><button data-value="10">+10</button></div>
-      </div>
-      <div class="row">
-        <div class="row-label">Sonido de alerta</div>
-        <div class="seg" data-setting="sound" data-type="bool"><button data-value="true">Activado</button><button data-value="false">Silencio</button></div>
       </div>
       <div class="row">
         <div class="row-label">Brillo</div>
@@ -182,10 +133,7 @@
       </div>
     </div>
 
-    <div class="row two">
-      <button class="btn-ghost" id="btnResetTrip">Reiniciar viaje</button>
-      <button class="btn-ghost" id="btnResetAcc">Borrar 0–100</button>
-    </div>
+    <button class="btn-ghost" id="btnResetTrip">Reiniciar viaje</button>
 
     <div class="help">
       <p><b>Instalar en iPhone:</b> abre la página en Safari → Compartir → <i>Agregar a inicio</i>.</p>
@@ -193,7 +141,7 @@
       <p><b>HUD:</b> pon el teléfono sobre el tablero con la parte de arriba hacia ti; la velocidad se refleja en el parabrisas.</p>
     </div>
     <button class="btn-primary" data-close>Listo</button>
-    <div class="version">v2.0</div>
+    <div class="version">v3.0</div>
   </div>
 </div>
 
