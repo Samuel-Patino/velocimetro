@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin internet (el GPS no necesita datos).
-const CACHE = 'velocimetro-v1';
+const CACHE = 'velocimetro-v2';
 const ASSETS = [
   './',
   'index.html',

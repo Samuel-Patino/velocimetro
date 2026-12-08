@@ -11,15 +11,15 @@ Velocímetro web instalable (PWA), pensado para un teléfono fijo en el carro.
 3. Abre la app desde el ícono y toca **Iniciar**. Acepta la ubicación con **Ubicación exacta** activada.
 
 ## Qué incluye
-- Velocidad con el Doppler del GPS (la medición más precisa disponible en el teléfono), con respaldo por distancia/tiempo.
-- Medidor con arco, marca del límite y número grande; km/h o mph.
-- Señal de límite de velocidad: tócala para cambiarlo. Si lo pasas, el número se pone rojo, la pantalla brilla en rojo y suena un aviso (opcional, con tolerancia de +0/+3/+5/+10).
-- Viaje: distancia, tiempo en movimiento, promedio y máxima (se guardan hasta que reinicies).
-- Rumbo (brújula por GPS), altitud, precisión del GPS y hora.
-- Cronómetro 0–100 km/h automático (último y mejor tiempo).
-- Modo HUD: imagen en espejo para reflejarla en el parabrisas de noche.
-- Brillo de 3 niveles, pantalla siempre encendida y funciona sin internet.
-- Calibración opcional (±%) para igualar el tablero del carro.
+- Diseño oscuro moderno: anillo segmentado con brillo, número grande con transición de dígitos y tarjetas de cristal.
+- Carretera en perspectiva que se mueve a tu velocidad real y se curva cuando giras.
+- Barra de potencia: aceleración (blanco) y frenado (verde).
+- Velocidad con el Doppler del GPS (la medición más precisa del teléfono), con respaldo por distancia/tiempo.
+- Señal de límite: tócala para cambiarlo. Si te pasas, todo se tiñe de rojo y suena un aviso (tolerancia +0/+3/+5/+10).
+- Viaje: distancia, tiempo en movimiento, promedio y máxima.
+- Rumbo, altitud, intensidad de señal GPS y hora.
+- Cronómetro 0–100 km/h automático con récord.
+- Modo HUD en espejo para el parabrisas, brillo de 3 niveles, pantalla siempre encendida y funciona sin internet.
 
 ## Archivos
 `index.html`, `styles.css`, `app.js`, `sw.js` (modo sin conexión), `manifest.webmanifest`, `icons/`.
