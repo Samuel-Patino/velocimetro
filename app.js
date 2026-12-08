@@ -60,10 +60,11 @@
   }
   const CARD = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const cardinal = (h) => CARD[Math.round(h / 45) % 8];
+  // Tiempo compacto: "12:34 min" o "1:05 h"
   const fmtDur = (s) => {
     s = Math.floor(s);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
-    return h ? `${h}:${pad(m)}:${pad(x)}` : `${m}:${pad(x)}`;
+    return h ? [`${h}:${pad(m)}`, 'h'] : [`${m}:${pad(x)}`, 'min'];
   };
 
   // =========================================================
@@ -423,7 +424,9 @@
     const f = MS_TO[S.unit], du = DIST[S.unit];
     const dist = T.dist * du.f;
     $('stDist').textContent = dist < 100 ? dist.toFixed(2) : dist.toFixed(1);
-    $('stTime').textContent = fmtDur(T.moving);
+    const [tv, tu] = fmtDur(T.moving);
+    $('stTime').textContent = tv;
+    $('stTimeU').textContent = tu;
     $('stMax').textContent = Math.round(T.max * f);
     $('stAlt').textContent = altitude == null ? '—' : Math.round(S.unit === 'mph' ? altitude * 3.28084 : altitude).toLocaleString('es-CO');
 
@@ -477,6 +480,14 @@
   function applyDim() {
     $('dim').style.opacity = DIM_LEVELS[S.dim] || 0;
     $('dimBadge').classList.toggle('on', S.dim > 0);
+    $('dimLabel').textContent = `${Math.round((1 - (DIM_LEVELS[S.dim] || 0)) * 100)}%`;
+  }
+
+  // ---------- Menú desplegable ----------
+  function setMenu(open) {
+    $('menu').classList.toggle('open', open);
+    $('menuBtn').classList.toggle('open', open);
+    $('menuBtn').setAttribute('aria-expanded', String(open));
   }
   function syncSegments() {
     document.querySelectorAll('.seg[data-setting]').forEach((seg) => {
@@ -510,6 +521,11 @@
   function bind() {
     // Primer toque: mantiene la pantalla encendida (iOS puede exigir un toque)
     document.addEventListener('pointerdown', keepAwake, { passive: true });
+
+    // Menú: abrir/cerrar, y cerrar al elegir una opción o tocar fuera
+    $('menuBtn').addEventListener('click', (e) => { e.stopPropagation(); setMenu(!$('menu').classList.contains('open')); });
+    $('menu').addEventListener('click', (e) => { if (e.target.closest('.mi') && e.target.closest('.mi').id !== 'btnDim') setMenu(false); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.status-left')) setMenu(false); });
 
     $('noticeRetry').addEventListener('click', () => { $('notice').hidden = true; watchId = null; startGPS(); });
 
